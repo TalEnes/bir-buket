@@ -1,5 +1,5 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bir Buket Çiçek</title>
-<style>*{margin:0}body{background:#050505;overflow:hidden}canvas{display:block;width:100%;height:100dvh}</style>
+<style>*{margin:0}body{background:#050505;overflow:hidden}canvas{touch-action:none;cursor:grab;user-select:none;display:block;width:100%;height:100dvh}</style>
 <canvas aria-label="Mavi bir kelebeğin ardından oluşan gül, papatya ve pembe zambak buketi"></canvas>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),pi=Math.PI,{sin,cos,sqrt}=Math
@@ -110,10 +110,54 @@ row(1,0,95,.08,60,0,0)
 row(6,181,181,1.05,82,2,.4)
 row(4,103,109,.61,84,2,.05)
 row(4,133,79,.59,39,4,.835)
+const tau=2*pi
+function cylinder(a,r,y,col){return [r*sin(a),y,r*cos(a),...col]}
+for(let i=0;i<18;i++){
+ let angle=i*2.4
+ surface(9,8,(s,t)=>cylinder(angle+.035*sin(t*4),15+6*sin(i)+4*cos(s*tau)+t*t*137,690-t*520+4*sin(s*tau),[49,97,50]))
+}
+// Pleated inner paper and overlapping outer sheets
+surface(160,38,(s,t)=>{
+ let a=tau*s+.45*t,r=37+212*t**1.38+ (4+9*t)*sin(12*a-3*t)
+ return cylinder(a,r,590-(352+26*cos(5*a)+9*sin(9*a))*t,tint([249,173,184],.76+.28*t))
+})
+for(let i=0;i<6;i++){
+ surface(48,38,(s,t)=>{
+ let w=2*s-1,a=i*tau/6+.79*w+.56*t
+ let fold=sin(w*5+t*2)
+ let r=39+224*t**1.36+(4+11*t)*fold+7*s*t+9*t**6
+ let y=592-t*(342-56*w*w+27*w+13*sin(i*2.4))
+ let shade=.73+.24*t+.085*fold+.055*cos(w*9)
+ let col=mix([226,123,148],[255,212,215],smooth(.84,1,t)*.64)
+ if(s===1||t===1)col=[255,226,216]
+ return cylinder(a,r,y,tint(col,shade))
+ })
+}
+surface(160,26,(s,t)=>{
+ let a=tau*s,r=36+49*t**1.3+(3+10*t)*cos(11*a+t)+4*t*sin(17*a)
+ return cylinder(a,r,582+t*(114+11*sin(a*6)+4*cos(13*a)),tint([227,134,156],.76+.23*t+.09*cos(11*a+t)))
+})
+surface(96,10,(s,t)=>cylinder(tau*s,47+2*cos(t*6.28),573+t*24,tint([255,230,200],.86+.14*cos(t*7))))
+let bowStart=points.length;for(let side of [-1,1]){
+ surface(60,10,(s,t)=>{
+ let a=tau*s,v=(t-.5)*23
+ return [side*(9+47*(1-cos(a))+v*.19),583-15*(1-cos(a))+21*sin(a)+v*.6,55+17*sin(a)+v*.81+4*cos(t*pi),...tint([255,231,205],.9+.1*cos(6*t))]
+ })
+ surface(12,32,(s,t)=>{
+ let w=(s-.5)*26
+ return [side*(5+72*t+w+8*sin(6*t)),583+111*t-13*Math.abs(2*s-1)*t**9,58+23*t+9*sin(8*t+side)+w*.29,...tint([255,228,203],.86+.14*cos(6*s))]
+ })
+}
+surface(32,16,(s,t)=>[18*cos(tau*s)*sin(pi*t),584+16*cos(pi*t),64+15*sin(tau*s)*sin(pi*t),255,235,210])
+
+for(let i=bowStart;i<points.length;i+=6){
+ let x=points[i],z=points[i+2]
+ points[i]=x*cos(-2.85)+z*sin(-2.85);points[i+2]=z*cos(-2.85)-x*sin(-2.85)
+}
 const mesh=new Float32Array(points),idx=new Uint32Array(faces)
 points.length=faces.length=0
 const view=document.createElement('canvas')
-view.width=1280;view.height=900
+view.width=1440;view.height=1680
 function renderer(){
  let gl=view.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true})
  if(!gl)return null
@@ -126,16 +170,16 @@ function renderer(){
  shader(gl.VERTEX_SHADER,`#version 300 es
  layout(location=0) in vec3 point;
  layout(location=1) in vec3 rgb;
- uniform vec2 turn;
+ uniform vec2 turn;uniform vec2 tilt;
  out vec3 P;
  out vec3 C;
  void main(){
  float x=dot(point.xz,turn);
  float z=dot(point.xz,vec2(-turn.y,turn.x));
- float y=point.y-200.;
- P=vec3(x,.89*y+.456*z,.89*z-.456*y);
+ float y=point.y-350.;
+ P=vec3(x,tilt.x*y+tilt.y*z,tilt.x*z-tilt.y*y);
  C=rgb/255.;
- gl_Position=vec4(P.x/320.,-P.y/225.,-P.z/420.,1.);
+ gl_Position=vec4(P.x/360.,-P.y/420.,-P.z/540.,1.);
  }`)
  shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
@@ -159,21 +203,21 @@ function renderer(){
  }
  for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,12*i)}
  gl.enable(gl.DEPTH_TEST)
- let loc=gl.getUniformLocation(pg,'turn')
+ let tiltLoc=gl.getUniformLocation(pg,'tilt');let loc=gl.getUniformLocation(pg,'turn')
  return a=>{
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
- gl.uniform2f(loc,cos(a),sin(a));gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_INT,0)
- c.drawImage(view,-320,-25,640,450)
+ gl.uniform2f(tiltLoc,cos(pitch),sin(pitch));gl.uniform2f(loc,cos(a),sin(a));gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_INT,0)
+ c.drawImage(view,-360,-80,720,840)
  }
 }
 function software(){
- const b=document.createElement('canvas'),W=b.width=800,H=b.height=562,g=b.getContext('2d'),img=g.createImageData(W,H),pixels=img.data,zbuf=new Float32Array(W*H),p=new Float32Array(mesh.length)
+ const b=document.createElement('canvas'),W=b.width=900,H=b.height=1050,g=b.getContext('2d'),img=g.createImageData(W,H),pixels=img.data,zbuf=new Float32Array(W*H),p=new Float32Array(mesh.length)
  return a=>{
  let ca=cos(a),sa=sin(a)
  pixels.fill(0);zbuf.fill(-999)
  for(let i=0;i<mesh.length;i+=6){
- let x=mesh[i],y=mesh[i+1]-200,z=mesh[i+2],r=z*ca-x*sa
- p[i]=400+1.25*(x*ca+z*sa);p[i+1]=281+1.25*(.89*y+.456*r);p[i+2]=1.25*(.89*r-.456*y)
+ let x=mesh[i],y=mesh[i+1]-350,z=mesh[i+2],r=z*ca-x*sa
+ p[i]=450+1.25*(x*ca+z*sa);p[i+1]=525+1.25*(cos(pitch)*y+sin(pitch)*r);p[i+2]=1.25*(cos(pitch)*r-sin(pitch)*y)
  }
  for(let k=0;k<idx.length;k+=3){
  let i=idx[k]*6,j=idx[k+1]*6,h=idx[k+2]*6
@@ -192,7 +236,7 @@ function software(){
  pixels[o*4+3]=255
  }
  }
- g.putImageData(img,0,0);c.drawImage(b,-320,-25,640,450)
+ g.putImageData(img,0,0);c.drawImage(b,-360,-80,720,840)
  }
 }
 let render
@@ -200,28 +244,6 @@ try{render=renderer()}catch(e){console.warn(e)}
 if(!render)render=software()
 
 
-function paper(a){
- let q=22*sin(a)
- path('M-280 259 Q0 54 280 259 L0 523Z',lin('ffe0ed c78294 623443',0,161,0,377))
- path('M-32 546 Q-42 596 -87 636 L-64 654 L-55 672 L-12 665 L6 683 L69 660 L84 643 Q43 594 32 546Z',lin('91485b f4abb8 b66176 eb96a5 622f42',-74,621,78,612))
- for(let i=-3;i<=3;i++)path('M'+i*10+' 560 L'+(i*22+q)+' 655 L'+(i*21+q+12)+' 648Z','#63203435')
-}
-function front(a){
- let u=34*sin(a)
- path('M-280 259 Q-66 436 280 259 Q126 394 36 561 L-36 561 Q-104 419 -280 259',lin('ffe4eb c78396 824256 a05b70 592334',-160,296,102,521))
- path('M280 259 Q115 378 -161 369 Q-84 440 -36 561 L36 561 Q99 422 280 259',lin('f4bacb 9f586d 72364c c47c91',18,310,73,557))
- path('M-280 259 Q-87 370 143 336 Q-30 398 -189 348Z',lin('f9cad7 8b495d',-93,287,-101,375))
- path('M280 259 Q163 363 -139 384 Q158 371 280 259','#f9c7cbac')
- path('M-43 546 Q0 557 43 546 L43 566 Q0 578 -43 566Z',lin('ad8677 fffbea ccb3a6 fff9e9',-45,550,45,560))
- at(u,558,.16*cos(a),1,1,()=>{
- for(let k of [-1,1])at(0,0,0,k,1,()=>{
- let silk=lin('fff8f2 a58078 fffbe9 b99b90',0,-31,0,28)
- path('M3 5 Q18 60 64 78 L43 76 L45 93 Q16 81 3 5',lin('a78680 fffae6 b7857a',8,56,51,34))
- path('M0 0 C125 -93 108 52 0 8 M10 1 Q85 12 70 -19 Q61 -35 10 1',silk)
- })
- dot(0,0,14,rad('fffdf6 c2a18a 79524b',-4,-4,20))
- })
-}
 let masks={}
 function letters(words){
  if(!masks[words]){
@@ -233,16 +255,9 @@ function letters(words){
  c.save();c.globalCompositeOperation='destination-in';c.fillStyle=masks[words];c.fillRect(-400,-180,800,1050);c.restore()
 }
 function bouquet(t,a){
- let edge=710-747*smooth(.9,8.4,t)
- c.save();c.beginPath();c.rect(-360,edge,720,820);c.clip()
- paper(a)
- let growth=smooth(4.2,8.8,t)
- if(growth>0)at(0,320+85*(1-growth),0,.73+.27*growth,.73+.27*growth,()=>{
- c.translate(0,-320)
- at(0,228,0,1,.72,()=>dot(0,0,217,rad('35451a 0a2416 04170d',0,0,218)))
- render(a)
- })
- front(a);c.restore()
+ let edge=740-820*smooth(.9,8.4,t)
+ c.save();c.beginPath();c.rect(-360,t>=8.4?-85:edge,720,910);c.clip()
+ render(a);c.restore()
  letters('rose lily bloom paper ')
 }
 let dust=Array.from({length:1900},()=>[rand(),rand(),rand(),rand()])
@@ -250,15 +265,63 @@ function flight(t){
  let s=smooth(0,9,t)
  return [-(238-38*s)*cos(8.9*s+.54*sin(t*.73)),494-387*s+54*sin(11*s+t*.67)]
 }
+let pitch=.474,yaw=0,zoom=1,manual=false,focus=0,autoAngle=0,autoZoom=1
+let pointers=new Map(),tapTime=-500,tapX=0,tapY=0,offsetX=0
+function control(){
+ if(!manual){manual=true;yaw=autoAngle;zoom=autoZoom;focus=156*(zoom-1)}
+}
+function changeZoom(f,x,y){
+ control()
+ let old=zoom,unit=Math.min(innerWidth/638,innerHeight/740);zoom=Math.min(3.6,Math.max(.55,zoom*f))
+ offsetX+=(x-innerWidth/2)*(1/zoom-1/old)/unit;focus+=(y-innerHeight/2)*(1/zoom-1/old)/unit;let limit=330*Math.max(0,1-1/zoom);focus=Math.max(-limit,Math.min(limit,focus));offsetX=Math.max(-limit,Math.min(limit,offsetX))
+}
+function reset(){manual=false;pitch=.474;focus=0;offsetX=0}
+canvas.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch' && !pointers.size){
+ let now=performance.now()
+ if(now-tapTime<320 && Math.hypot(e.clientX-tapX,e.clientY-tapY)<28)reset()
+ tapTime=now;tapX=e.clientX;tapY=e.clientY
+ }else tapTime=-500
+ canvas.setPointerCapture(e.pointerId)
+ pointers.set(e.pointerId,[e.clientX,e.clientY])
+ canvas.style.cursor='grabbing'
+})
+canvas.addEventListener('pointermove',e=>{
+ let p=pointers.get(e.pointerId)
+ if(!p)return
+ let dx=e.clientX-p[0],dy=e.clientY-p[1]
+ if(pointers.size===1){
+ control()
+ yaw+=dx*5.3/Math.min(innerWidth,innerHeight)
+ pitch=Math.max(-.85,Math.min(1.38,pitch+dy*3.25/Math.min(innerWidth,innerHeight)))
+ }else{
+ let q=[...pointers.values()].find(v=>v!==p)
+ let before=Math.hypot(p[0]-q[0],p[1]-q[1])
+ if(before>4)changeZoom(Math.hypot(e.clientX-q[0],e.clientY-q[1])/before,(e.clientX+q[0])/2,(e.clientY+q[1])/2)
+ }
+ pointers.set(e.pointerId,[e.clientX,e.clientY])
+})
+for(let name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{
+ pointers.delete(e.pointerId)
+ if(!pointers.size)canvas.style.cursor='grab'
+})
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault()
+ changeZoom(Math.exp(-e.deltaY*(e.deltaMode ? .04 : e.ctrlKey ? .01 : .0016)),e.clientX,e.clientY)
+},{passive:false})
+canvas.addEventListener('dblclick',reset)
+
 function draw(t){
  let z=1+1.04*(smooth(12,18,t)-smooth(21,28,t)),a=1.6*smooth(2,10,t)+t*.125
+ autoAngle=a;autoZoom=z
+ if(manual){a=yaw;z=zoom}
  let scale=Math.min(canvas.width/638,canvas.height/740)*z
- c.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2-scale*(353-156*(z-1)))
- c.clearRect(-canvas.width/scale,-canvas.height/scale-400,canvas.width/scale*2,canvas.height/scale*2+800)
+ c.setTransform(scale,0,0,scale,canvas.width/2+offsetX*scale,canvas.height/2-scale*(340-(manual?focus:156*(z-1))))
+ c.save();c.resetTransform();c.clearRect(0,0,canvas.width,canvas.height);c.restore()
  bouquet(t,a)
  let [bx,by]=flight(t)
  if(t<9.6){
- let edge=710-747*smooth(.9,8.4,t),w=edge>557?77:Math.min(249,43+Math.abs(edge-553)*.77)
+ let edge=740-820*smooth(.9,8.4,t),w=edge>557?77:Math.min(249,43+Math.abs(edge-553)*.77)
  for(let [i,j,k,l] of dust){
  let p=(i+t*.52)%1,[x,y]=flight(Math.max(0,t-p*1.7))
  c.globalAlpha=(1-p*.5)*smooth(0,1,t)*(1-smooth(7.6,9.6,t))
@@ -282,4 +345,5 @@ function tick(now){
 }
 requestAnimationFrame(tick)
 </script></html>
+
 
