@@ -14,42 +14,6 @@ function dot(x,y,r,f){c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
 function sprite(draw){
  let b=document.createElement('canvas');b.width=b.height=600;c=b.getContext('2d');c.translate(300,300);c.scale(2.5,2.5);draw();c=ctx;return b
 }
-function rose(cream){
- let light=cream?'ffedca':'ffaaa9',mid=cream?'bc926c':'b85561',dark=cream?'56382b':'501529'
- dot(0,0,85,'#'+dark)
- for(let i=22;i>=0;i--){
- let k=(i+2)/24
- at(0,0,i*2.4,k,k,()=>{
- let d='M-85 -9 C-98 -55 -62 -84 -33 -85 Q-13 -100 12 -92 C54 -86 91 -61 84 -8 Q39 -69 0 -55 Q-56 -58 -85 -9'
- path(d,lin(light+' '+mid+' '+dark,-10,-95,3,-46))
- path('M-85 -9 Q-103 -65 -33 -85 Q-10 -102 15 -91 Q79 -81 84 -8 Q64 -68 13 -82 Q-73 -84 -85 -9',lin(mid+' '+light+' '+mid,-70,-65,73,-75))
- })
- }
-}
-function lily(){
- for(let j=0;j<6;j++){
- let i=[0,2,4,1,3,5][j]
- at(0,0,i*pi/3+.04*sin(i),j<3?.9:1,j<3?1.04:.96,()=>{
- let d='M0 3 C-13 -14 -38 -49 -25 -76 Q-20 -90 8 -107 C4 -87 32 -78 27 -53 Q24 -23 0 3'
- c.save();c.shadowColor='#31061aaa';c.shadowBlur=14
- let p=path(d,lin('fff8ff ffaaca e34783 b70e4f e72f72 ff9cbc fff9ff',-28,-60,28,-58),'#ffe5ef',1.2)
- c.restore();c.save();c.clip(p)
- path(d,lin('fffaff fce6ef66 f91a5900 81163d33 fff3ad',0,-106,0,0))
- for(let m=0;m<26;m++){
- let x=(rand()-.5)*57
- path('M0 0 Q'+x+' -60 7 -107',null,'#fff7ee29',.55)
- }
- for(let m=0;m<55;m++)dot((rand()-.5)*34,-19-rand()*48,.3+rand()*1.3,rand()<.8?'#79083299':'#fff7fa')
- c.restore()
- path('M-18 -87 Q-7 -101 8 -107 Q-4 -95 -18 -87','#fff6fe')
- })
- }
- for(let i=0;i<7;i++)at(0,0,i*2.4,.68+rand()*.45,.66+rand()*.5,()=>{
- path('M-2 2 Q-8 -31 6 -51 Q-2 -24 2 1',lin('ffffcc b4ad57 fffece',-4,-25,3,-25))
- at(6,-51,.4,1,1,()=>path('M-10 0 Q-9 -6 0 -5 Q13 -5 10 2 Q1 7 -10 0',lin('ffb64e bb480b 652105',0,-5,0,5)))
- })
-}
-const sprites=[sprite(()=>rose(false)),sprite(()=>rose(true)),sprite(lily)]
 const wing=sprite(()=>{
  for(let s of [-1,1])at(0,0,0,s,1,()=>{
  let d='M0 0 Q35 -84 95 -84 Q115 -30 57 0 Q92 15 64 47 Q27 84 0 0'
@@ -61,12 +25,165 @@ const wing=sprite(()=>{
  })
  path('M0 -21 Q-10 -9 0 43 Q10 -9 0 -21','#19111c')
 })
-let flowers=[]
-function ring(n,r,y,size,kind,off){
- for(let i=0;i<n;i++)flowers.push({a:i*2*pi/n+off,r,y:y+rand()*9,size,kind:kind===3?(i%3===0?1:0):kind,rot:rand()*6})
+const points=[],faces=[]
+function surface(cols,rows,fn){
+ let start=points.length/6
+ for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+ let k=points.length/6
+ points.push(...fn(i/cols,j/rows))
+ if(i&&j)faces.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1)
+ }
 }
-ring(10,159,220,69,3,0);ring(8,123,155,64,3,.23);ring(5,74,112,59,3,0);ring(1,0,97,54,0,0)
-ring(6,169,193,87,2,.48);ring(4,95,105,82,2,0)
+const tint=(v,l)=>v.map(x=>Math.min(255,x*l)),mix=(a,b,q)=>a.map((x,i)=>x+(b[i]-x)*q)
+function flower(a,r,y,tilt,size,kind){
+ let ph=rand()*6,sa=sin(a),ca=cos(a),ct=cos(tilt),st=sin(tilt)
+ function pos(u,v,h,col){
+ let b=r+size*(v*ct+h*st)
+ return [sa*b+ca*u*size,y+size*(v*st-h*ct),ca*b-sa*u*size,...col]
+ }
+ function polar(theta,rad,h,col){return pos(rad*cos(theta),rad*sin(theta),h,col)}
+ if(kind===2){
+ for(let i=0;i<6;i++){
+ let alpha=ph+i*pi/3,wide=i%2?.34:.415,len=.93+.17*rand()
+ surface(12,16,(s,t)=>{
+ let w=s*2-1,b=sin(pi*t),d=len*(t*.98+.09*sin(pi*t))*(1-.13*w*w*b)
+ let x=wide*w*Math.pow(Math.max(0,b),.78)*(.67+.65*t)
+ let h=.35*sin(2.65*t)-.13*t*t*t+.105*w*w*b+.05*w*sin(t*6+i)+.04*cos(5*t+i)
+ let q=Math.min(1,.9*Math.pow(Math.abs(w),1.8)+.8*smooth(.68,1,t)+.14*Math.abs(sin(13*w)))
+ let col=mix([208,23,89],[255,235,246],q)
+ col=mix([247,214,126],col,smooth(.02,.29,t))
+ if(t>.21&&t<.64&&rand()<.095)col=tint(col,.58)
+ return pos(d*cos(alpha)-x*sin(alpha),d*sin(alpha)+x*cos(alpha),h,tint(col,.64+.43*t))
+ })
+ }
+ for(let i=0;i<7;i++){
+ let theta=ph+i*2.4,b=i===0?.04:.23+rand()*.16,H=.56+rand()*.2
+ surface(5,4,(s,t)=>pos(b*t*t*cos(theta)+.016*cos(s*6.283),b*t*t*sin(theta)+.016*sin(s*6.283),H*t,[255,237,157]))
+ surface(7,5,(s,t)=>pos(b*cos(theta)+.071*cos(s*6.283)*sin(t*pi),b*sin(theta)+.037*sin(s*6.283)*sin(t*pi),H+.04*cos(t*pi),[229,111,26]))
+ }
+ }else{
+ let base=kind?[238,186,129]:[204,77+rand()*36,100],rim=kind?[255,239,201]:[255,177,182]
+ for(let i=0;i<19;i++){
+ let f=(i+1)/19,alpha=ph+i*2.4,extent=1.52-.55*f
+ surface(10,8,(s,t)=>{
+ let w=2*s-1,angle=alpha+w*extent+.43*t*(1-f)
+ let radius=(.06+.85*f)*(.22+.78*t)+.093*sin(pi*t)+.13*Math.pow(t,5)*f-.12*w*w*f+.035*w
+ let h=-.48+t*(1.08-.32*f+.09*sin(i))-.135*w*w*t-.11*f*Math.pow(t,6)+.036*sin(w*6+i)*t*t
+ let col=mix(base,rim,.7*smooth(.72,1,t)+.12*f)
+ return polar(angle,radius,h,tint(col,(.45+.59*t)*(.68+.32*f)))
+ })
+ }
+ }
+}
+function leaf(a,r,y,L,W,up,twist){
+ surface(10,18,(s,t)=>{
+ let w=2*s-1,b=sin(pi*t),x=W*w*Math.pow(Math.max(0,b),.8)*(1+.033*cos(t*55)),d=r+L*t+11*b+sin(t*5)*4
+ let h=y-up*t-29*b+Math.abs(x)*.45+x*twist+6*sin(t*6)*w
+ let vein=Math.abs(w)<.04||Math.abs((t-Math.abs(w)*.16)*9-Math.round((t-Math.abs(w)*.16)*9))<.07
+ return [d*sin(a)+x*cos(a),h,d*cos(a)-x*sin(a),...tint(vein?[90,154,70]:[24,108,57],.45+.6*t+.13*w)]
+ })
+}
+for(let i=0;i<32;i++)leaf(i*2.4,76,256,116+rand()*56,25+rand()*19,38+rand()*87,rand()*2-1)
+for(let i=0;i<16;i++)leaf(i*2.4,36,198,119+rand()*48,26,95+rand()*46,rand()*2-1)
+function row(n,r,y,tilt,size,kind,off){
+ for(let i=0;i<n;i++)flower(off+i*2*pi/n,r,y+rand()*14,tilt+rand()*.18,size*(.88+.17*rand()),kind===3?(i%3===0?1:0):kind)
+}
+row(11,159,218,1.12,63,3,.09)
+row(8,124,154,.75,62,3,.45)
+row(5,74,110,.48,57,3,0)
+row(1,0,95,.08,60,0,0)
+row(6,181,181,1.05,82,2,.4)
+row(4,103,109,.61,84,2,.05)
+const mesh=new Float32Array(points),idx=new Uint32Array(faces)
+points.length=faces.length=0
+const view=document.createElement('canvas')
+view.width=1280;view.height=900
+function renderer(){
+ let gl=view.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true})
+ if(!gl)return null
+ let pg=gl.createProgram()
+ function shader(type,source){
+ let sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh)
+ if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+ gl.attachShader(pg,sh)
+ }
+ shader(gl.VERTEX_SHADER,`#version 300 es
+ layout(location=0) in vec3 point;
+ layout(location=1) in vec3 rgb;
+ uniform vec2 turn;
+ out vec3 P;
+ out vec3 C;
+ void main(){
+ float x=dot(point.xz,turn);
+ float z=dot(point.xz,vec2(-turn.y,turn.x));
+ float y=point.y-200.;
+ P=vec3(x,.89*y+.456*z,.89*z-.456*y);
+ C=rgb/255.;
+ gl_Position=vec4(P.x/320.,-P.y/225.,-P.z/420.,1.);
+ }`)
+ shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ in vec3 P;
+ in vec3 C;
+ out vec4 frag;
+ void main(){
+ vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+ if(n.z<0.)n=-n;
+ vec3 l=normalize(vec3(-.48,-.76,.64));
+ float light=.49+.63*max(dot(n,l),0.)+.16*max(dot(n,vec3(.8,-.6,0.)),0.);
+ float sheen=pow(max(dot(n,normalize(l+vec3(0.,0.,1.))),0.),18.);
+ float depth=.70+.34*smoothstep(-115.,165.,P.z);
+ frag=vec4((C*light+.13*sheen)*depth,1.);
+ }`)
+ gl.linkProgram(pg)
+ if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pg))
+ gl.useProgram(pg)
+ for(let [type,data] of [[gl.ARRAY_BUFFER,mesh],[gl.ELEMENT_ARRAY_BUFFER,idx]]){
+ gl.bindBuffer(type,gl.createBuffer());gl.bufferData(type,data,gl.STATIC_DRAW)
+ }
+ for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,12*i)}
+ gl.enable(gl.DEPTH_TEST)
+ let loc=gl.getUniformLocation(pg,'turn')
+ return a=>{
+ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+ gl.uniform2f(loc,cos(a),sin(a));gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_INT,0)
+ c.drawImage(view,-320,-25,640,450)
+ }
+}
+function software(){
+ const b=document.createElement('canvas'),W=b.width=800,H=b.height=562,g=b.getContext('2d'),img=g.createImageData(W,H),pixels=img.data,zbuf=new Float32Array(W*H),p=new Float32Array(mesh.length)
+ return a=>{
+ let ca=cos(a),sa=sin(a)
+ pixels.fill(0);zbuf.fill(-999)
+ for(let i=0;i<mesh.length;i+=6){
+ let x=mesh[i],y=mesh[i+1]-200,z=mesh[i+2],r=z*ca-x*sa
+ p[i]=400+1.25*(x*ca+z*sa);p[i+1]=281+1.25*(.89*y+.456*r);p[i+2]=1.25*(.89*r-.456*y)
+ }
+ for(let k=0;k<idx.length;k+=3){
+ let i=idx[k]*6,j=idx[k+1]*6,h=idx[k+2]*6
+ let x=p[i],y=p[i+1],z=p[i+2],u=p[j]-x,v=p[j+1]-y,w=p[j+2]-z,U=p[h]-x,V=p[h+1]-y,Z=p[h+2]-z,D=u*V-v*U
+ if(Math.abs(D)<.005)continue
+ let nx=v*Z-w*V,ny=w*U-u*Z
+ let light=(.5+.62*Math.max(0,(-.44*nx-.69*ny+.58*D)*Math.sign(D)/sqrt(nx*nx+ny*ny+D*D)))*(.72+.32*smooth(-140,200,z))
+ let x0=Math.max(0,Math.ceil(x+Math.min(0,u,U))),x1=Math.min(W-1,x+Math.max(0,u,U)),y1=Math.min(H-1,y+Math.max(0,v,V))
+ for(let Y=Math.max(0,Math.ceil(y+Math.min(0,v,V)));Y<=y1;Y++)for(let X=x0;X<=x1;X++){
+ let l=((X-x)*V-(Y-y)*U)/D,m=((Y-y)*u-(X-x)*v)/D,n=1-l-m
+ if(l<0||m<0||n<0)continue
+ let d=z+l*w+m*Z,o=Y*W+X
+ if(zbuf[o]>=d)continue
+ zbuf[o]=d
+ for(let f=0;f<3;f++)pixels[o*4+f]=(mesh[i+3+f]*n+mesh[j+3+f]*l+mesh[h+3+f]*m)*light
+ pixels[o*4+3]=255
+ }
+ }
+ g.putImageData(img,0,0);c.drawImage(b,-320,-25,640,450)
+ }
+}
+let render
+try{render=renderer()}catch(e){console.warn(e)}
+if(!render)render=software()
+
+
 function paper(a){
  let q=22*sin(a)
  path('M-280 259 Q0 54 280 259 L0 523Z',lin('ffe0ed c78294 623443',0,161,0,377))
@@ -93,7 +210,7 @@ let masks={}
 function letters(words){
  if(!masks[words]){
  let b=document.createElement('canvas');b.width=480;b.height=180;let m=b.getContext('2d')
- m.fillStyle='#0009';m.fillRect(0,0,480,180);m.fillStyle='#000';m.font='bold 10px monospace'
+ m.fillStyle='#000b';m.fillRect(0,0,480,180);m.fillStyle='#000';m.font='bold 10px monospace'
  for(let i=0;i<20;i++)m.fillText(words.repeat(28),-rand()*50,9*i+8)
  let p=c.createPattern(b,'repeat');p.setTransform(new DOMMatrix().scale(.49));masks[words]=p
  }
@@ -104,19 +221,10 @@ function bouquet(t,a){
  c.save();c.beginPath();c.rect(-360,edge,720,820);c.clip()
  paper(a)
  let growth=smooth(4.2,8.8,t)
- if(growth>0)at(0,320,0,.63+.37*growth,growth,()=>{
+ if(growth>0)at(0,320+85*(1-growth),0,.73+.27*growth,.73+.27*growth,()=>{
  c.translate(0,-320)
  at(0,228,0,1,.72,()=>dot(0,0,217,rad('35451a 0a2416 04170d',0,0,218)))
- for(let f of flowers)f.z=f.r*cos(a+f.a)
- for(let f of flowers.sort((u,v)=>u.z-v.z)){
- let x=f.r*sin(a+f.a),y=f.y+.46*f.z,k=f.size/100*(1+f.z*.00085)
- let h=f.kind===2?.68+.28*cos(f.a+a):.89+.09*cos(f.a+a)
- c.globalAlpha=1
- at(x,y,-.002*x,k,h*k,()=>{
- c.rotate(f.rot+a*.22)
- c.drawImage(sprites[f.kind],-120,-120,240,240)
- })
- }
+ render(a)
  })
  front(a);c.restore()
  letters('rose lily bloom paper ')
@@ -127,7 +235,7 @@ function flight(t){
  return [-(238-38*s)*cos(8.9*s+.54*sin(t*.73)),494-387*s+54*sin(11*s+t*.67)]
 }
 function draw(t){
- let z=1+1.04*(smooth(12,18,t)-smooth(21,28,t)),a=2.8*smooth(2,10,t)+t*.155
+ let z=1+1.04*(smooth(12,18,t)-smooth(21,28,t)),a=1.6*smooth(2,10,t)+t*.125
  let scale=Math.min(canvas.width/638,canvas.height/740)*z
  c.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2-scale*(353-156*(z-1)))
  c.clearRect(-canvas.width/scale,-canvas.height/scale-400,canvas.width/scale*2,canvas.height/scale*2+800)
