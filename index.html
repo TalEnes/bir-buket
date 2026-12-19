@@ -1,0 +1,81 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bir buket çiçek</title>
+<style>body{margin:0;background:#050405;display:grid;place-items:center;height:100dvh;overflow:hidden}canvas{width:min(100vw,84dvh);height:auto;animation:open 2s both}@keyframes open{from{opacity:0;transform:translateY(5%) scale(.88)}}@media(prefers-reduced-motion:reduce){canvas{animation:none}}</style>
+<canvas width="1800" height="2250" aria-label="Pembe zambaklar ve güllerden oluşan buket"></canvas>
+<script>
+const screenCanvas=document.querySelector('canvas'),out=screenCanvas.getContext('2d'),layer=document.createElement('canvas')
+layer.width=1800;layer.height=2250
+const c=layer.getContext('2d'),pi=Math.PI
+c.scale(3,3)
+let seed=9
+function rand(){return (seed=seed*16807%2147483647)/2147483647}
+function grad(g,colors){colors.split(' ').forEach((s,i,a)=>g.addColorStop(i/(a.length-1),'#'+s));return g}
+function path(d,colors,x=0,y=-100,u=0,v=0){
+ c.fillStyle=grad(c.createLinearGradient(x,y,u,v),colors);c.fill(new Path2D(d))
+}
+function at(x,y,r,s,f){c.save();c.translate(x,y);c.rotate(r);c.scale(s,s);f();c.restore()}
+function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+const masks={};function printWords(words){
+ c.save();c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-in'
+ let mask=masks[words];if(!mask){mask=masks[words]=document.createElement('canvas');mask.width=1800;mask.height=2250
+ const m=mask.getContext('2d');m.font='bold 14px monospace'
+ for(let y=12;y<2260;y+=13)m.fillText(words.repeat(80),-rand()*90,y)}
+ c.drawImage(mask,0,0);c.restore();out.drawImage(layer,0,0);c.clearRect(0,0,600,750)
+}
+path('M16 294 L128 220 L485 210 L585 288 L332 590 L269 590Z','f8c5ce 75424e 321924',20,300,300,340)
+path('M585 288 L493 221 L310 578Z','ffdde0 9e5869 391d29',565,280,419,301)
+path('M270 568 Q260 609 213 659 L228 688 L301 709 L382 698 Q381 640 327 570Z','703043 eaa1ab af5c73 f7b2bc 763648',213,675,381,640)
+printWords('paper')
+dot(300,258,202,'#162917')
+for(let i=0;i<65;i++)at(300,270,i*2.4,.75+rand()*.48,()=>path('M0 0 Q-76 -131 0 -210 Q60 -134 0 0','83ac62 234824 08190e',-36,-140,31,-125))
+printWords('leaf')
+function rose(x,y,s,cream){
+ at(x,y,rand()*6,s,()=>{
+ dot(0,0,61,cream?'#76523e':'#611e33')
+ for(let i=23;i>=0;i--)at(0,0,i*2.4,.13+i*.041,()=>{
+ path('M-51 -13 Q-60 -54 -27 -56 Q9 -76 39 -54 Q61 -48 49 -7 Q18 -51 -51 -13',cream?'fff9de f7deb0 bf906b 633a29':'ffd5de ed899e b4385c 52132e',0,-64,0,-19)
+ })
+ })
+}
+for(const a of [[172,178,1],[239,121,.95],[320,112,.92,1],[397,138,1],[459,198,.87],[121,254,.91],[218,231,1.1,1],[382,233,1.13],[476,283,.79,1],[287,307,1.19,1],[194,344,.91],[364,348,.9]])rose(...a)
+printWords('rose')
+function lily(x,y,s,r){at(x,y,r,s,()=>{
+ for(let i=0;i<6;i++)at(0,0,i*pi/3+rand()*.13,i%2?.94:1.07,()=>{
+ const d='M0 5 C-8 -21 -50 -62 -4 -116 C1 -92 53 -66 0 5'
+ path(d,'fff5fe f698bf e33b7a 95123b e44b84 ffbbd1 fff8ff',-28,-64,28,-66)
+ path(d,'ffffff fff4ff00 f9498500 fffcaa',0,-115,0,1)
+ for(let j=0;j<45;j++)dot((rand()-.5)*25,-14-rand()*49,rand()*1.85,'#790b36')
+ })
+ for(let i=0;i<7;i++)at(0,0,i*2.4,.62+rand()*.48,()=>{
+ path('M-2 0 Q-5 -33 7 -51 Q0 -27 2 0','fffde3 edce68')
+ at(7,-51,.6,1,()=>path('M-9 0 Q0 -8 10 0 Q0 8 -9 0','ffbb47 90330d',0,-4,0,4))
+ })
+})}
+lily(302,175,1.03,.18);lily(177,304,.95,-.25);lily(423,312,.92,.58)
+printWords('lily bloom ')
+path('M16 294 Q142 390 472 365 L329 592 L268 592 Q184 443 16 294','ffced9 a65a70 603142 c17b88',75,328,395,515)
+path('M585 288 Q451 380 137 397 Q225 483 268 592 L329 592 Q412 420 585 288','ffdee4 b27182 794354 c78493',300,358,340,580)
+path('M585 288 Q449 397 224 442 Q389 419 478 369Z','fabecb 854459',401,377,407,414)
+printWords('paper')
+path('M261 571 Q296 584 337 570 L337 590 Q298 603 261 590Z M332 585 L372 676 L380 650 L397 655 L344 580Z','fff9ec c99e96 fff3dc',300,568,300,600)
+for(let k of [-1,1])at(301,583,0,1,()=>{c.scale(k,1);path('M0 0 C95 -75 93 40 0 6 M10 0 Q94 12 54 -18Z','fffce9 a97575 fff7da',30,-33,31,13)})
+dot(301,583,11,'#ffefda')
+printWords('silk')
+const base=document.createElement('canvas');base.width=1800;base.height=2250;base.getContext('2d').drawImage(screenCanvas,0,0)
+let last=-100
+function frame(t){
+ if(t-last>45){
+ last=t;out.clearRect(1030,0,770,590);out.drawImage(base,1030,0,770,590,1030,0,770,590)
+ at(452+14*Math.sin(t/930),96+12*Math.cos(t/680),.44,.83,()=>{
+ for(let k of [-1,1]){c.save();c.scale(k*(.69+.3*Math.cos(t/180)),1)
+ path('M0 0 Q56 -91 80 -66 Q89 -21 35 0 Q64 23 26 43 Q8 42 0 0','101330 296aff 64edff 1256c4 100e22',0,0,80,-20)
+ for(let j=-4;j<4;j++)path('M0 0 L'+(j<0?65:35)+' '+j*13+' L0 3','#'.concat('07174688'))
+ c.restore()}
+ path('M0 26 Q-9 -23 0 -26 Q8 -20 0 26','241422')
+ })
+ printWords('morpho fly ')
+ }
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(frame)
+}
+frame(0)
+</script></html>
+
