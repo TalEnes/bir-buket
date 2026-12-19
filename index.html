@@ -74,7 +74,7 @@ function flower(a,r,y,tilt,size,kind){
  surface(7,5,(s,t)=>pos(b*cos(theta)+.071*cos(s*6.283)*sin(t*pi),b*sin(theta)+.037*sin(s*6.283)*sin(t*pi),H+.04*cos(t*pi),[198,181,104]))
  }
  }else{
- ball(0,0,size*.28,size*.17,[155,55,71]);let base=kind?[255,181,172]:[222,84,112],rim=kind?[255,227,214]:[255,192,197]
+ surface(12,8,(s,t)=>pos(.205*cos(s*6.283)*sin(t*pi),.205*sin(s*6.283)*sin(t*pi),.37+.17*cos(t*pi),[166,60,78]));let base=kind?[255,181,172]:[222,84,112],rim=kind?[255,227,214]:[255,192,197]
  for(let i=0;i<19;i++){
  let f=(i+1)/19,alpha=ph+i*2.4,extent=1.52-.55*f
  surface(10,8,(s,t)=>{
@@ -156,7 +156,7 @@ head(303,182,114,91,2,.17,.68)
 head(156,195,137,52,1,-.72,.66)
 head(209,223,143,48,3,-.27,.12)
 head(334,242,118,51,3,.62,.52)
-head(264,246,157,49,0,.15,.24)
+head(264,246,180,49,0,.15,.24)
 head(195,278,159,49,3,-.29,.23)
 bud(260,105,-55,96,18,.34);bud(220,127,6,86,16,-.25)
 bud(245,202,154,74,18,-.62);bud(148,232,104,89,16,-1.05)
@@ -198,8 +198,8 @@ let bowStart=points.length;for(let side of [-1,1]){
  return [side*(9+31*(1-cos(a))+v*.19),583+13*(1-cos(a))+9*sin(a)+v*.9,55+17*sin(a)+v*.81+4*cos(t*pi),...tint([255,144,169],.99+.18*cos(6*t))]
  })
  surface(12,32,(s,t)=>{
- let w=(s-.5)*29
- return [side*(5+(side<0?142*t**4:76*t)+w+7*sin(6*t)),583+(side<0?121*sin(1.86*t):99*t)-13*Math.abs(2*s-1)*t**9,58+43*t+9*sin(8*t+side)+w*.29,...tint([255,140,162],.86+.14*cos(6*s))]
+ let w=(s-.5)*31
+ return [side*(5+(side<0?142*t**4:76*t)+w*(side<0?1-t**3:1)+7*sin(6*t)),583+(side<0?121*sin(1.86*t)+w*t**3:99*t)-13*Math.abs(2*s-1)*t**9,58+43*t+9*sin(8*t+side)+w*.29,...tint([255,140,162],.86+.14*cos(6*s))]
  })
 }
 surface(32,16,(s,t)=>[18*cos(tau*s)*sin(pi*t),584+16*cos(pi*t),64+15*sin(tau*s)*sin(pi*t),255,151,172])
@@ -399,6 +399,7 @@ function tick(now){
 }
 requestAnimationFrame(tick)
 </script></html>
+
 
 
 
