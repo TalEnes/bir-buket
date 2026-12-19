@@ -2,11 +2,27 @@
 <style>*{margin:0}body{background:#050505;overflow:hidden}canvas{touch-action:none;cursor:grab;user-select:none;display:block;width:100%;height:100dvh}</style>
 <canvas tabindex="0" aria-label="Mavi bir kelebeğin ardından oluşan pembe gül, karanfil, cipso ve beyaz zambak buketi"></canvas>
 <style>
-dialog{margin:auto;padding:0;border:0;background:white;color:#111;width:min(78vw,72dvh,360px);aspect-ratio:1;cursor:pointer}
-dialog::backdrop{background:#0008;backdrop-filter:blur(5px)}
-article{height:100%;display:grid;place-content:center;text-align:center;font:400 clamp(15px,4.6vw,21px)/1.55 Arial,Helvetica,sans-serif}
+dialog{position:fixed;inset:auto;left:var(--left);top:var(--top);margin:0;pointer-events:none;transform-origin:bottom right;transform:scale(var(--size));transition:transform .24s ease;padding:0;border:0;background:transparent;color:#111;width:min(76vw,286px,112dvh);height:min(39vw,146px,56dvh);overflow:visible;cursor:pointer}
+dialog.enter{animation:arrive .57s cubic-bezier(.2,.8,.25,1) both}
+
+article,.back,.front,.flap{position:absolute;inset:0}
+article:before{content:"";position:absolute;inset:7px;border:1.5px solid #edd1d6;pointer-events:none}
+article svg{position:absolute;left:10px;bottom:9px;width:15%;height:auto}
+article{background:white;display:grid;place-content:center;text-align:center;font:400 clamp(14px,4.25vw,17px)/1.55 Arial,Helvetica,sans-serif;animation:pull 1.92s ease-in-out both}
+.back{background:linear-gradient(#ceaa86,#ffecd3);border-radius:3px;box-shadow:0 8px 25px #270f1944}
+.front{background:linear-gradient(150deg,#fff4df,#f3dabc);clip-path:polygon(0 0,50% 59%,100% 0,100% 100%,0 100%)}
+.front:after{content:"";position:absolute;inset:0;background:#fff1dd;clip-path:polygon(0 100%,50% 46%,100% 100%)}
+.flap{height:64%;background:linear-gradient(#fff9eb,#f8dec0);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;animation:lift 1.92s ease-in-out both}
+.stamp{position:absolute;top:55%;left:50%;transform:translate(-50%,-50%);font:22px/42px Arial;color:#ffe5ca;width:42px;border-radius:50%;text-align:center;background:radial-gradient(circle at 32% 18%,#ed747a,#981534);animation:unstick .3s .48s both}
+.back,.front{animation:slide 1.92s ease-in-out both}
+@keyframes arrive{from{transform:translate(var(--x),var(--y)) rotate(10deg) scale(.26)}to{transform:scale(var(--size))}}
+@keyframes unstick{to{opacity:0;transform:translate(-50%,-80%) scale(.6)}}
+@keyframes lift{0%,32%{transform:scaleY(1);z-index:2}44%{transform:scaleY(0);z-index:2}45%{transform:scaleY(0);z-index:-1}57%,68%{transform:scaleY(-1);z-index:-1;opacity:1}90%,100%{transform:translateY(110%) scaleY(-1);opacity:0;z-index:-1}}
+@keyframes pull{0%,52%{transform:translateY(10%) scale(.83)}74%{transform:translateY(-65%) scale(.93)}100%{transform:none;box-shadow:0 14px 35px #250b192e}}
+@keyframes slide{0%,55%{transform:none}74%{transform:translateY(43%);opacity:1}90%,100%{transform:translateY(105%);opacity:0}}
+@media(prefers-reduced-motion:reduce){dialog[open],dialog *{animation:none}.back,.front,.flap,.stamp{display:none}}
 </style>
-<dialog aria-label="Mektup"><article>Bir gün gerçeği de<br>ellerinde olacak.</article></dialog>
+<dialog aria-label="Mektup"><div class="back"></div><article><svg viewBox="0 0 52 46" aria-hidden="true"><path d="M3 44Q21 36 32 13M14 37Q14 29 11 21M21 30L39 27" stroke="#73917b" stroke-width="1.6" fill="none"/><path fill="#91aa91" d="M13 31Q0 30 4 15Q14 20 13 31M23 31Q38 29 40 40Q28 41 23 31M18 32Q11 17 21 12Q25 23 18 32"/><g fill="#e696a9"><circle cx="29" cy="10" r="5"/><circle cx="35" cy="6" r="5"/><circle cx="40" cy="12" r="5"/><circle cx="34" cy="16" r="5"/><circle cx="42" cy="26" r="4"/></g><circle cx="34.5" cy="11" r="3" fill="#ffdf9b"/></svg><span>Bir gün gerçeği de<br>ellerinde olacak. ❤️😘</span></article><div class="front"></div><div class="flap"></div><div class="stamp" aria-hidden="true" style="z-index:3">♥</div></dialog>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),pi=Math.PI,{sin,cos,sqrt}=Math
 let c=ctx,seed=7,rand=()=> (seed=seed*16807%2147483647)/2147483647
@@ -380,11 +396,13 @@ function changeZoom(f,x,y){
 }
 function reset(){manual=false;pitch=.474;focus=0;offsetX=0}
 canvas.addEventListener('pointerdown',e=>{
- if(e.pointerType==='touch' && !pointers.size){
+ if(!note.open&&e.pointerType==='touch' && !pointers.size){
  let now=performance.now()
  if(now-tapTime<320 && Math.hypot(e.clientX-tapX,e.clientY-tapY)<28)reset()
  tapTime=now;tapX=e.clientX;tapY=e.clientY
  }else tapTime=-500
+ if(!pointers.size){cardPress=overNote(e);cardMoved=false}
+ if(pointers.size&&note.open){cardPress=cardPress||overNote(e);cardMoved=true}
  canvas.setPointerCapture(e.pointerId)
  pointers.set(e.pointerId,[e.clientX,e.clientY])
  canvas.style.cursor='grabbing'
@@ -394,6 +412,7 @@ canvas.addEventListener('pointermove',e=>{
  if(!p)return
  if(press&&Math.hypot(press[0]-e.clientX,press[1]-e.clientY)<6)return
  let dx=e.clientX-p[0],dy=e.clientY-p[1]
+ if(cardPress&&pointers.size===1){cardMoved=true;return}
  if(pointers.size===1){
  control()
  yaw+=dx*5.3/Math.min(innerWidth,innerHeight)
@@ -401,7 +420,7 @@ canvas.addEventListener('pointermove',e=>{
  }else{
  let q=[...pointers.values()].find(v=>v!==p)
  let before=Math.hypot(p[0]-q[0],p[1]-q[1])
- if(before>4)changeZoom(Math.hypot(e.clientX-q[0],e.clientY-q[1])/before,(e.clientX+q[0])/2,(e.clientY+q[1])/2)
+ if(before>4&&cardPress){cardScale=Math.max(.4,Math.min(1.45,cardScale*Math.hypot(e.clientX-q[0],e.clientY-q[1])/before));layoutNote()}else if(before>4)changeZoom(Math.hypot(e.clientX-q[0],e.clientY-q[1])/before,(e.clientX+q[0])/2,(e.clientY+q[1])/2)
  }
  pointers.set(e.pointerId,[e.clientX,e.clientY])
 })
@@ -411,18 +430,47 @@ for(let name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEve
 })
 canvas.addEventListener('wheel',e=>{
  e.preventDefault()
+ if(overNote(e)){cardScale=Math.max(.4,Math.min(1.45,cardScale*Math.exp(-e.deltaY*.002)));layoutNote();return}
  changeZoom(Math.exp(-e.deltaY*(e.deltaMode ? .04 : e.ctrlKey ? .01 : .0016)),e.clientX,e.clientY)
 },{passive:false})
-canvas.addEventListener('dblclick',reset)
+canvas.addEventListener('dblclick',()=>{if(!note.open)reset()})
 
-let seal=null,press=null,hearts=[]
+let cardScale=.55,cardPress=false,cardMoved=false,cardTimer,seal=null,press=null,hearts=[]
 const note=document.querySelector('dialog')
-function openLetter(){if(!note.open)note.showModal()}
-note.addEventListener('click',()=>note.close())
+function layoutNote(){
+ let w=Math.min(innerWidth*.76,286,innerHeight*1.12),h=Math.min(innerWidth*.39,146,innerHeight*.56)
+ let right=Math.min(innerWidth-14,innerWidth/2+Math.min(innerWidth/638,innerHeight/778)*334)
+ let bottom=Math.min(innerHeight-22,innerHeight/2+Math.min(innerWidth/638,innerHeight/778)*314)
+ cardScale=Math.min(cardScale,(right-10)/w,(bottom-12)/h)
+ note.style.setProperty('--left',right-w+'px')
+ note.style.setProperty('--top',bottom-h+'px')
+ note.style.setProperty('--size',cardScale)
+ note.style.setProperty('--x',((seal?.x??right)-right+w*.13)+'px')
+ note.style.setProperty('--y',((seal?.y??bottom)-bottom+h*.13)+'px')
+}
+function overNote(e){
+ if(!note.open)return false
+ let b=note.getBoundingClientRect()
+ return e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom
+}
+function openLetter(){
+ if(note.open){note.close();return}
+ cardScale=.55;layoutNote()
+ note.classList.add('enter');note.show()
+ clearTimeout(cardTimer);cardTimer=setTimeout(()=>note.classList.remove('enter'),600)
+}
+window.addEventListener('resize',()=>{if(note.open)layoutNote()})
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&note.open)note.close()})
 canvas.addEventListener('pointerdown',e=>{press=pointers.size===1?[e.clientX,e.clientY]:null})
 canvas.addEventListener('pointerup',e=>{
  if(!press||Math.hypot(press[0]-e.clientX,press[1]-e.clientY)>7)return
  press=null
+ if(note.open){
+ if(cardMoved)return
+ if(cardPress){cardScale=cardScale<.85?1:.55;layoutNote()}
+ else note.close()
+ return
+ }
  if(seal&&Math.hypot(e.clientX-seal.x,e.clientY-seal.y)<seal.radius){openLetter();return}
  let p=new DOMPoint(e.clientX*canvas.width/innerWidth,e.clientY*canvas.height/innerHeight).matrixTransform(c.getTransform().inverse())
  if(Math.hypot(p.x,p.y-238)<240)for(let i=0;i<9;i++)hearts.push([performance.now(),p.x,p.y,rand()*2-1,rand()])
@@ -459,7 +507,7 @@ function details(t,a){
  c.globalAlpha=1
  }
  seal=null
- if(t>3){
+ if(t>3&&!note.open){
  let [x,y]=project(0,583,69,a),f=Math.max(.12,cos(a))
  if(cos(a)>-.2){
  let ex=x+51+4*sin(t),ey=y+38+3*cos(1.2*t)
