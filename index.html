@@ -1,6 +1,16 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bir Buket Çiçek</title>
 <style>*{margin:0}body{background:#050505;overflow:hidden}canvas{touch-action:none;cursor:grab;user-select:none;display:block;width:100%;height:100dvh}</style>
-<canvas aria-label="Mavi bir kelebeğin ardından oluşan pembe gül, karanfil, cipso ve beyaz zambak buketi"></canvas>
+<canvas tabindex="0" aria-label="Mavi bir kelebeğin ardından oluşan pembe gül, karanfil, cipso ve beyaz zambak buketi"></canvas>
+<style>
+dialog{margin:auto;border:1px solid #e5c090;background:linear-gradient(140deg,#fffdf5,#fff0e6);color:#793b46;width:min(78vw,440px);padding:0;box-shadow:0 25px 80px #16061588;cursor:pointer;border-radius:5px}
+dialog[open]{animation:unfold .7s both}
+dialog::backdrop{background:#12071794;backdrop-filter:blur(7px)}
+article{margin:10px;border:1px solid #d8b48f;padding:clamp(18px,5vh,54px) 6px;text-align:center;font:italic clamp(20px,5.5vw,32px)/1.55 'Segoe Script','Apple Chancery','URW Chancery L',Georgia,serif}
+article:before,article:after{display:block;content:'❦';color:#bd7780;font:26px Georgia;margin:12px}
+article:after{content:'♡';font-size:36px}
+@keyframes unfold{from{opacity:0;transform:translateY(26vh) scale(.22) rotate(9deg)}to{opacity:1;transform:none}}
+</style>
+<dialog aria-label="Mektup"><article>Bir gün gerçeği de<br>ellerinde olacak.</article></dialog>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),pi=Math.PI,{sin,cos,sqrt}=Math
 let c=ctx,seed=7,rand=()=> (seed=seed*16807%2147483647)/2147483647
@@ -106,8 +116,8 @@ function place(x,y,z,fn,rot=0,tilt=0){
  points[i+2]=v*sin(.474)+Z*cos(.474)
  }
 }
-function head(x,y,z,size,k,rot,tilt){
- place(x,y,z,()=>flower(0,0,0,pi/2,size,k),rot,tilt)
+let blooms=[];function head(x,y,z,size,k,rot,tilt){
+ let start=points.length;place(x,y,z,()=>flower(0,0,0,pi/2,size,k),rot,tilt);blooms.push([start,points.length,k])
 }
 function ball(x,y,z,r,col){
  surface(7,5,(s,t)=>[x+r*cos(6.283*s)*sin(pi*t),y+r*sin(6.283*s)*sin(pi*t),z+r*cos(pi*t),...tint(col,.9+.12*cos(t*pi))])
@@ -210,6 +220,43 @@ for(let i=bowStart;i<points.length;i+=6){
 }
 const mesh=new Float32Array(points),idx=new Uint32Array(faces)
 points.length=faces.length=0
+const motion=new Float32Array(mesh.length/6*4),drops=[]
+let clock=0,breeze=0
+for(let [first,end,kind] of blooms){
+ let lo=[999,999,999],hi=[-999,-999,-999]
+ for(let i=first;i<end;i+=6)for(let j=0;j<3;j++){
+ lo[j]=Math.min(lo[j],mesh[i+j]);hi[j]=Math.max(hi[j],mesh[i+j])
+ }
+ let mid=lo.map((x,j)=>(x+hi[j])/2),delay=4.9+rand()*1.6
+ for(let i=first;i<end;i+=6){
+ let k=i/6*4,x=mesh[i]-mid[0],y=mesh[i+1]-mid[1],z=mesh[i+2]-mid[2]
+ motion[k]=-.79*x;motion[k+1]=-.65*y-.32*Math.hypot(x,z);motion[k+2]=-.74*z;motion[k+3]=delay
+ }
+ for(let j=0;j<(kind===2?10:3);j++){
+ let i=first+6*Math.floor(rand()*(end-first)/6)
+ if(mesh[i+2]>mid[2]-5)drops.push([i,rand()*6])
+ }
+}
+// Bake soft occlusion from a broad overhead light into the vertex colors.
+const depthMap=new Float32Array(512*512),occlusion=new Float32Array(mesh.length/6)
+for(let dir of [-.6,-.34,-.16]){
+ depthMap.fill(-1000)
+ for(let pass=0;pass<2;pass++)for(let i=0;i<mesh.length;i+=6){
+ let u=Math.floor(256+(mesh[i]+dir*(mesh[i+1]-350))*.54),v=Math.floor(256+(mesh[i+2]+.32*(mesh[i+1]-350))*.54),n=u+v*512
+ if(!pass)depthMap[n]=Math.max(depthMap[n],-mesh[i+1])
+ else{
+ let shade=0
+ for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(depthMap[n+a+b*512]+mesh[i+1]>10)shade++
+ occlusion[i/6]+=shade/27
+ }
+ }
+}
+for(let i=0;i<mesh.length;i+=6)for(let j=3;j<6;j++)mesh[i+j]*=1-.29*occlusion[i/6]
+function project(x,y,z,a){
+ let r=z*cos(a)-x*sin(a)
+ return [x*cos(a)+z*sin(a),340+(y-350)*cos(pitch)+r*sin(pitch),r*cos(pitch)-(y-350)*sin(pitch)]
+}
+
 const view=document.createElement('canvas')
 view.width=1440;view.height=1680
 function renderer(){
@@ -224,13 +271,15 @@ function renderer(){
  shader(gl.VERTEX_SHADER,`#version 300 es
  layout(location=0) in vec3 point;
  layout(location=1) in vec3 rgb;
- uniform vec2 turn;uniform vec2 tilt;
+ layout(location=2) in vec4 bud;uniform vec2 weather;uniform vec2 turn;uniform vec2 tilt;
  out vec3 P;
  out vec3 C;
  void main(){
- float x=dot(point.xz,turn);
- float z=dot(point.xz,vec2(-turn.y,turn.x));
- float y=point.y-350.;
+ vec3 v=point+bud.xyz*(1.-smoothstep(bud.w,bud.w+3.2,weather.x));
+ v.x+=weather.y*max(0.,(500.-point.y)/400.)+smoothstep(585.,705.,point.y)*weather.y*1.4;
+ float x=dot(v.xz,turn);
+ float z=dot(v.xz,vec2(-turn.y,turn.x));
+ float y=v.y-350.;
  P=vec3(x,tilt.x*y+tilt.y*z,tilt.x*z-tilt.y*y);
  C=rgb/255.;
  gl_Position=vec4(P.x/360.,-P.y/420.,-P.z/540.,1.);
@@ -256,11 +305,14 @@ function renderer(){
  gl.bindBuffer(type,gl.createBuffer());gl.bufferData(type,data,gl.STATIC_DRAW)
  }
  for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,12*i)}
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,motion,gl.STATIC_DRAW)
+ gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.FLOAT,false,16,0)
+ const weather=gl.getUniformLocation(pg,'weather')
  gl.enable(gl.DEPTH_TEST)
  let tiltLoc=gl.getUniformLocation(pg,'tilt');let loc=gl.getUniformLocation(pg,'turn')
  return a=>{
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
- gl.uniform2f(tiltLoc,cos(pitch),sin(pitch));gl.uniform2f(loc,cos(a),sin(a));gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_INT,0)
+ gl.uniform2f(weather,clock,breeze);gl.uniform2f(tiltLoc,cos(pitch),sin(pitch));gl.uniform2f(loc,cos(a),sin(a));gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_INT,0)
  c.drawImage(view,-360,-80,720,840)
  }
 }
@@ -270,7 +322,8 @@ function software(){
  let ca=cos(a),sa=sin(a)
  pixels.fill(0);zbuf.fill(-999)
  for(let i=0;i<mesh.length;i+=6){
- let x=mesh[i],y=mesh[i+1]-350,z=mesh[i+2],r=z*ca-x*sa
+ let k=i/6*4,q=1-smooth(motion[k+3],motion[k+3]+3.2,clock)
+ let x=mesh[i]+motion[k]*q+breeze*(Math.max(0,(500-mesh[i+1])/400)+1.4*smooth(585,705,mesh[i+1])),y=mesh[i+1]-350+motion[k+1]*q,z=mesh[i+2]+motion[k+2]*q,r=z*ca-x*sa
  p[i]=450+1.25*(x*ca+z*sa);p[i+1]=525+1.25*(cos(pitch)*y+sin(pitch)*r);p[i+2]=1.25*(cos(pitch)*r-sin(pitch)*y)
  }
  for(let k=0;k<idx.length;k+=3){
@@ -326,7 +379,7 @@ function control(){
 }
 function changeZoom(f,x,y){
  control()
- let old=zoom,unit=Math.min(innerWidth/638,innerHeight/740);zoom=Math.min(3.6,Math.max(.55,zoom*f))
+ let old=zoom,unit=Math.min(innerWidth/638,innerHeight/778);zoom=Math.min(3.6,Math.max(.55,zoom*f))
  offsetX+=(x-innerWidth/2)*(1/zoom-1/old)/unit;focus+=(y-innerHeight/2)*(1/zoom-1/old)/unit;let limit=330*Math.max(0,1-1/zoom);focus=Math.max(-limit,Math.min(limit,focus));offsetX=Math.max(-limit,Math.min(limit,offsetX))
 }
 function reset(){manual=false;pitch=.474;focus=0;offsetX=0}
@@ -343,6 +396,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{
  let p=pointers.get(e.pointerId)
  if(!p)return
+ if(press&&Math.hypot(press[0]-e.clientX,press[1]-e.clientY)<6)return
  let dx=e.clientX-p[0],dy=e.clientY-p[1]
  if(pointers.size===1){
  control()
@@ -365,14 +419,113 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false})
 canvas.addEventListener('dblclick',reset)
 
+let seal=null,press=null,hearts=[],audioCtx,melody,beat=0
+const note=document.querySelector('dialog')
+function piano(){
+ if(!window.AudioContext)return
+ audioCtx=new AudioContext()
+ let ac=audioCtx
+ beat=0
+ function next(){
+ let midi=[64,67,71,74,72,67,64,62,60,64,67,71,69,64,62,59,57,60,64,67,69,72,71,67,62,65,69,72,71,67,62,55][beat%32]
+ for(let key of beat%4?[midi]:[midi,[48,43,45,40,41,45,38,43][beat%32/4]]){
+ for(let k of [1,2,3,4]){
+ let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime
+ o.frequency.value=440*2**((key-69)/12)*k*(1+.00019*k*k)
+ g.gain.setValueAtTime(.00001,t);g.gain.exponentialRampToValueAtTime(.058/k**2,t+.009)
+ g.gain.exponentialRampToValueAtTime(.00001,t+3.9/k)
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+4)
+ }
+ }
+ beat++
+ }
+ next();melody=setInterval(next,540)
+}
+function openLetter(){
+ if(note.open)return
+ note.showModal()
+ try{piano()}catch{}
+}
+note.addEventListener('click',()=>note.close())
+note.addEventListener('close',()=>{clearInterval(melody);audioCtx?.close();audioCtx=null})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&note.open)note.close()})
+canvas.addEventListener('pointerdown',e=>{press=pointers.size===1?[e.clientX,e.clientY]:null})
+canvas.addEventListener('pointerup',e=>{
+ if(!press||Math.hypot(press[0]-e.clientX,press[1]-e.clientY)>7)return
+ press=null
+ if(seal&&Math.hypot(e.clientX-seal.x,e.clientY-seal.y)<seal.radius){openLetter();return}
+ let p=new DOMPoint(e.clientX*canvas.width/innerWidth,e.clientY*canvas.height/innerHeight).matrixTransform(c.getTransform().inverse())
+ if(Math.hypot(p.x,p.y-238)<240)for(let i=0;i<9;i++)hearts.push([performance.now(),p.x,p.y,rand()*2-1,rand()])
+})
+canvas.addEventListener('keydown',e=>{if(e.key==='Enter')openLetter()})
+function lanterns(t){
+ let r=rad('36172255 180b1622 05050500',0,276,410)
+ c.fillStyle=r;c.fillRect(-430,-180,860,920)
+ for(let i=0;i<32;i++){
+ let x=sin(i*73)*395+14*sin(.5*t+i),y=330+sin(i*17)*362+19*cos(.43*t+i)
+ c.globalAlpha=.42+.37*sin(t*1.3+i*9)
+ dot(x,y,11,rad('ffcd6c88 ffbb4800',x,y,11));dot(x,y,1.45,'#ffe6a4')
+ }
+ c.globalAlpha=1
+}
+function details(t,a){
+ if(t>9){
+ for(let [i,s] of drops){
+ let [x,y,z]=project(mesh[i]+breeze*Math.max(0,(500-mesh[i+1])/400),mesh[i+1],mesh[i+2],a)
+ if(z<110)continue
+ let r=2.4+s*.31
+ c.globalAlpha=smooth(9,11,t)*smooth(110,160,z)
+ dot(x,y,r,lin('6a556677 fffbff55 fffaffec',x,y-r,x,y+r))
+ dot(x-r*.32,y-r*.35,r*(.28+.09*sin(2*t+s)),'#fff')
+ }
+ c.globalAlpha=1
+ for(let j=0;j<4;j++){
+ let k=((t-9+j*4)%16)/16
+ c.globalAlpha=smooth(0,.1,k)*(1-smooth(.82,1,k))*smooth(9,11,t)
+ at((j%2?1:-1)*(149+k*164)+38*sin(k*11+j),107+635*k,k*9+j,.68,.72*cos(13*k+j),()=>{
+ path('M0 12 Q-27 0 -13 -13 Q-5 -18 0 -13 Q14 -20 17 -9 Q19 5 0 12',lin('ffdee4 ed849a b6365c',-12,-8,12,12))
+ })
+ }
+ c.globalAlpha=1
+ }
+ seal=null
+ if(t>3){
+ let [x,y]=project(0,583,69,a),f=Math.max(.12,cos(a))
+ if(cos(a)>-.2){
+ let ex=x+51+4*sin(t),ey=y+38+3*cos(1.2*t)
+ let p=new DOMPoint(ex,ey).matrixTransform(c.getTransform())
+ seal={x:p.x*innerWidth/canvas.width,y:p.y*innerHeight/canvas.height,radius:Math.max(28,51*c.getTransform().a*innerWidth/canvas.width)}
+ path('M'+x+' '+y+' q8 19 '+(ex-x)+' '+(ey-y),null,'#d9b36c',1.7)
+ at(ex,ey,.19+.09*sin(t*1.3),.8+.2*f,1,()=>{
+ c.shadowColor='#3e10286b';c.shadowBlur=7;c.shadowOffsetY=4
+ path('M-42 -27H42V27H-42Z','#fff1d9','#e4c9ab')
+ c.shadowBlur=0;c.shadowOffsetY=0
+ path('M-42 27L0 -6 42 27','#fff7ea','#ebcfb5')
+ path('M-42 -27L0 6 42 -27','#fff8e9','#dbb28d')
+ dot(0,4,11,rad('e35b65 8c1639',-3,0,14))
+ path('M0 10C-16 0 -3 -4 0 2C3 -4 16 0 0 10','#ffdfbc')
+ })
+ }
+ }
+ let now=performance.now()
+ hearts=hearts.filter(([start])=>now-start<1600)
+ for(let [start,x,y,d,r] of hearts){
+ let q=(now-start)/1600,k=(.6+r)*sin(pi*q)
+ c.globalAlpha=1-q
+ at(x+d*q*85,y-(80+90*r)*q,d*.4,k,k,()=>path('M0 10C-25 -5 -7 -16 0 -6C7 -16 25 -5 0 10','#ff8ba8'))
+ }
+ c.globalAlpha=1
+}
+
 function draw(t){
- let z=1+0.49*(smooth(12,18,t)-smooth(21,28,t)),a=-.55*(1-smooth(1,8,t))+.045*sin((t-8)*.36)+smooth(28,34,t)*(t-28)*.1
+ clock=t;breeze=4*sin(t*1.33)+1.8*cos(.78*t)
+ let z=1+0.21*(smooth(12,18,t)-smooth(21,28,t)),a=-.55*(1-smooth(1,8,t))+.045*sin((t-8)*.36)+.58*sin(.15*Math.max(0,t-28))
  autoAngle=a;autoZoom=z
  if(manual){a=yaw;z=zoom}
  let scale=Math.min(canvas.width/638,canvas.height/778)*z
  c.setTransform(scale,0,0,scale,canvas.width/2+offsetX*scale,canvas.height/2-scale*(352-(manual?focus:156*(z-1))))
  c.save();c.resetTransform();c.clearRect(0,0,canvas.width,canvas.height);c.restore()
- bouquet(t,a)
+ lanterns(t);bouquet(t,a)
  let [bx,by]=flight(t)
  if(t<9.6){
  let edge=740-820*smooth(.9,8.4,t),w=edge>557?77:Math.min(249,43+Math.abs(edge-553)*.77)
@@ -384,7 +537,11 @@ function draw(t){
  }
  c.globalAlpha=1
  }
- at(bx,by,.48*sin(t*1.7)+.25,.49*(.65+.34*cos(t*10)),.48,()=>c.drawImage(wing,-120,-120,240,240))
+ details(t,a)
+ let phase=t%19,land=t>9?smooth(9,13,phase)*(1-smooth(16,19,phase)):0
+ let target=project(88,170,61,a)
+ bx+=(target[0]-bx)*land;by+=(target[1]-by)*land
+ at(bx,by,.48*sin(t*1.7)+.25,.46*(.65+.34*cos(t*10)-.25*land),.48-.15*land,()=>c.drawImage(wing,-120,-120,240,240))
 }
 let start=performance.now(),last=-99
 function tick(now){
@@ -399,6 +556,8 @@ function tick(now){
 }
 requestAnimationFrame(tick)
 </script></html>
+
+
 
 
 
