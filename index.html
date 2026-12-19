@@ -1,6 +1,6 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bir Buket Çiçek</title>
 <style>*{margin:0}body{background:#050505;overflow:hidden}canvas{display:block;width:100%;height:100dvh}</style>
-<canvas aria-label="Mavi bir kelebeğin ardından oluşan gül ve pembe zambak buketi"></canvas>
+<canvas aria-label="Mavi bir kelebeğin ardından oluşan gül, papatya ve pembe zambak buketi"></canvas>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),pi=Math.PI,{sin,cos,sqrt}=Math
 let c=ctx,seed=7,rand=()=> (seed=seed*16807%2147483647)/2147483647
@@ -42,7 +42,22 @@ function flower(a,r,y,tilt,size,kind){
  return [sa*b+ca*u*size,y+size*(v*st-h*ct),ca*b-sa*u*size,...col]
  }
  function polar(theta,rad,h,col){return pos(rad*cos(theta),rad*sin(theta),h,col)}
- if(kind===2){
+ if(kind===4){
+ for(let i=0;i<19;i++){
+ let angle=ph+i*2*pi/19,L=.90+rand()*.15,lift=rand()*.12
+ surface(6,10,(s,t)=>{
+ let w=s*2-1,d=.19+L*.81*t-.055*w*w*t
+ let x=w*(.045+.105*sin(pi*t*.84))
+ let h=.08+lift*t+.095*sin(t*pi)-.1*t*t+.035*w*w+.018*cos(w*6)*t
+ return pos(d*cos(angle)-x*sin(angle),d*sin(angle)+x*cos(angle),h,tint([255,253,244],.76+.35*smooth(0,.65,t)-.055*cos(11*w)))
+ })
+ }
+ surface(40,12,(s,t)=>polar(2*pi*s,.30*t,.105+.19*sqrt(1-t*t),tint([255,179,17],.85+rand()*.3)))
+ for(let i=0;i<55;i++){
+ let d=.27*sqrt(i/55),a=i*2.4,h=.106+.19*sqrt(1-d*d/.09)
+ surface(5,3,(s,t)=>pos(d*cos(a)+.036*cos(s*2*pi)*sin(t*pi),d*sin(a)+.036*sin(s*2*pi)*sin(t*pi),h+.036*cos(t*pi),[255,191+rand()*47,41]))
+ }
+ }else if(kind===2){
  for(let i=0;i<6;i++){
  let alpha=ph+i*pi/3,wide=i%2?.34:.415,len=.93+.17*rand()
  surface(12,16,(s,t)=>{
@@ -94,6 +109,7 @@ row(5,74,110,.48,57,3,0)
 row(1,0,95,.08,60,0,0)
 row(6,181,181,1.05,82,2,.4)
 row(4,103,109,.61,84,2,.05)
+row(4,133,79,.59,39,4,.835)
 const mesh=new Float32Array(points),idx=new Uint32Array(faces)
 points.length=faces.length=0
 const view=document.createElement('canvas')
@@ -266,3 +282,4 @@ function tick(now){
 }
 requestAnimationFrame(tick)
 </script></html>
+
