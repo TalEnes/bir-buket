@@ -2,13 +2,9 @@
 <style>*{margin:0}body{background:#050505;overflow:hidden}canvas{touch-action:none;cursor:grab;user-select:none;display:block;width:100%;height:100dvh}</style>
 <canvas tabindex="0" aria-label="Mavi bir kelebeğin ardından oluşan pembe gül, karanfil, cipso ve beyaz zambak buketi"></canvas>
 <style>
-dialog{margin:auto;border:1px solid #e5c090;background:linear-gradient(140deg,#fffdf5,#fff0e6);color:#793b46;width:min(78vw,440px);padding:0;box-shadow:0 25px 80px #16061588;cursor:pointer;border-radius:5px}
-dialog[open]{animation:unfold .7s both}
-dialog::backdrop{background:#12071794;backdrop-filter:blur(7px)}
-article{margin:10px;border:1px solid #d8b48f;padding:clamp(18px,5vh,54px) 6px;text-align:center;font:italic clamp(20px,5.5vw,32px)/1.55 'Segoe Script','Apple Chancery','URW Chancery L',Georgia,serif}
-article:before,article:after{display:block;content:'❦';color:#bd7780;font:26px Georgia;margin:12px}
-article:after{content:'♡';font-size:36px}
-@keyframes unfold{from{opacity:0;transform:translateY(26vh) scale(.22) rotate(9deg)}to{opacity:1;transform:none}}
+dialog{margin:auto;padding:0;border:0;background:white;color:#111;width:min(78vw,72dvh,360px);aspect-ratio:1;cursor:pointer}
+dialog::backdrop{background:#0008;backdrop-filter:blur(5px)}
+article{height:100%;display:grid;place-content:center;text-align:center;font:400 clamp(15px,4.6vw,21px)/1.55 Arial,Helvetica,sans-serif}
 </style>
 <dialog aria-label="Mektup"><article>Bir gün gerçeği de<br>ellerinde olacak.</article></dialog>
 <script>
@@ -419,36 +415,10 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false})
 canvas.addEventListener('dblclick',reset)
 
-let seal=null,press=null,hearts=[],audioCtx,melody,beat=0
+let seal=null,press=null,hearts=[]
 const note=document.querySelector('dialog')
-function piano(){
- if(!window.AudioContext)return
- audioCtx=new AudioContext()
- let ac=audioCtx
- beat=0
- function next(){
- let midi=[64,67,71,74,72,67,64,62,60,64,67,71,69,64,62,59,57,60,64,67,69,72,71,67,62,65,69,72,71,67,62,55][beat%32]
- for(let key of beat%4?[midi]:[midi,[48,43,45,40,41,45,38,43][beat%32/4]]){
- for(let k of [1,2,3,4]){
- let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime
- o.frequency.value=440*2**((key-69)/12)*k*(1+.00019*k*k)
- g.gain.setValueAtTime(.00001,t);g.gain.exponentialRampToValueAtTime(.058/k**2,t+.009)
- g.gain.exponentialRampToValueAtTime(.00001,t+3.9/k)
- o.connect(g).connect(ac.destination);o.start(t);o.stop(t+4)
- }
- }
- beat++
- }
- next();melody=setInterval(next,540)
-}
-function openLetter(){
- if(note.open)return
- note.showModal()
- try{piano()}catch{}
-}
+function openLetter(){if(!note.open)note.showModal()}
 note.addEventListener('click',()=>note.close())
-note.addEventListener('close',()=>{clearInterval(melody);audioCtx?.close();audioCtx=null})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&note.open)note.close()})
 canvas.addEventListener('pointerdown',e=>{press=pointers.size===1?[e.clientX,e.clientY]:null})
 canvas.addEventListener('pointerup',e=>{
  if(!press||Math.hypot(press[0]-e.clientX,press[1]-e.clientY)>7)return
